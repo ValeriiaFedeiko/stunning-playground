@@ -2,18 +2,28 @@
   "name": "playwright-ts-project",
   "version": "1.0.0",
   "description": "Playwright testing project with TypeScript",
-  "main": "index.js",
+  "private": true,
   "scripts": {
+    "dev": "node --env-file-if-exists=.env playground/server.mjs",
+    "start": "node --env-file-if-exists=.env playground/server.mjs",
+    "test:playground": "playwright test --config=playground/playwright.config.ts",
     "test": "playwright test",
+    "test:chromium": "playwright test --project=chromium",
+    "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
     "test:debug": "playwright test --debug",
     "codegen": "playwright codegen",
-    "build": "tsc"
+    "test:report": "playwright show-report",
+    "typecheck": "tsc --noEmit",
+    "pw:cli": "playwright-cli",
+    "pw:skills": "playwright-cli install --skills=agents",
+    "test:seed": "playwright test tests/seed.spec.ts --project=chromium"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@playwright/cli": "0.1.20",
     "@playwright/test": "^1.48.0",
     "@types/node": "^22.0.0",
     "typescript": "^5.3.3"

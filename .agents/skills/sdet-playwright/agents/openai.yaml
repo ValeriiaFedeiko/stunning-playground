@@ -1,0 +1,4 @@
+interface:
+  display_name: "SDET Playwright"
+  short_description: "Build, review, and debug reliable Playwright tests"
+  default_prompt: "Use $sdet-playwright to assess this project's Playwright tests and implement the requested improvements using official best practices."

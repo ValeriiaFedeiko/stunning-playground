@@ -5,3 +5,9 @@ playwright-report/
 .env
 .env.local
 *.log
+playwright/.auth/
+playground/artifacts/
+playground/test-results/
+playground/playwright-report/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
