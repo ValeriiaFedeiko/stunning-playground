@@ -17,7 +17,7 @@ const artifacts = path.join(root, 'artifacts', String(port));
 await mkdir(artifacts, { recursive: true });
 // Artifacts are private, short-lived local data; remove only UUID job directories.
 for (const name of await readdir(artifacts)) if (/^[a-f0-9-]{36}$/.test(name)) await rm(path.join(artifacts, name), { recursive: true, force: true });
-const allowedOrigins = new Set((process.env.ALLOWED_ORIGIN || '').split(',').filter(Boolean));
+const allowedOrigins = new Set((process.env.ALLOWED_ORIGIN || '').split(',').map(value => value.trim().replace(/\/$/, '')).filter(Boolean));
 const equal = (a, b) => Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const json = (res, status, data) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
 const publicJob = j => ({ id: j.id, status: j.status, options: j.options, events: j.events, result: j.result, created: j.created });
@@ -51,6 +51,15 @@ function pump() {
   worker.send({ id: j.id, ...j.options, target: `http://127.0.0.1:${port}/demo.html`, directory: path.join(artifacts, j.id) });
 }
 const server = http.createServer(async (req, res) => {
+  // Log only fixed categories, never credentials, payloads, or query parameters.
+  const requestPath = req.url.split('?')[0];
+  const category = requestPath === '/api/session' ? 'session' : requestPath === '/api/health' ? 'health' : requestPath.startsWith('/api/jobs') ? 'jobs' : 'other';
+  res.on('finish', () => {
+    if (requestPath.startsWith('/api/') && (res.statusCode >= 400 || category === 'session')) {
+      console.info(JSON.stringify({ event: 'api_response', endpoint: category, status: res.statusCode,
+        reason: res.statusCode === 401 ? 'invalid_or_missing_token' : res.statusCode === 403 ? 'origin_or_host_denied' : res.statusCode < 400 ? 'token_verified' : 'request_failed' }));
+    }
+  });
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
   const origin = req.headers.origin;
@@ -64,6 +73,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/health') return json(res, 200, { ready: true, authentication: Boolean(token), ai: Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL) });
     if (url.pathname.startsWith('/api/')) {
       if (token && !equal(req.headers.authorization || '', `Bearer ${token}`)) return json(res, 401, { error: 'Enter a valid backend access token in Connection.' });
+      if (url.pathname === '/api/session' && req.method === 'GET') return json(res, 200, { authenticated: true });
       if (url.pathname === '/api/jobs' && req.method === 'POST') {
         if (jobs.size >= 50) return json(res, 429, { error: 'Session capacity reached. Restart the server to clear history.' });
         if (queue.length >= 4) return json(res, 429, { error: 'Queue is full. Try again after a run completes.' });

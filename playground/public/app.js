@@ -1,22 +1,80 @@
 const $ = selector => document.querySelector(selector);
 let backend = localStorage.getItem('playground-backend') || (location.hostname.endsWith('github.io') ? '' : location.origin);
 let token = '', mode = 'run', tab = 'activity', current, busy = false, history = [], stream, screenshotURL;
+let connected = false, connectionAttempt = 0;
+const connectionNotice = document.createElement('p');
+connectionNotice.id = 'connection-notice';
+connectionNotice.setAttribute('role', 'status');
+connectionNotice.hidden = true;
+document.querySelector('.workspace').prepend(connectionNotice);
+function connectionState(label, message = '', ready = false) {
+  connected = ready;
+  $('#connection-status').textContent = label;
+  $('#connection-status').dataset.state = ready ? 'connected' : 'disconnected';
+  connectionNotice.textContent = message;
+  connectionNotice.hidden = !message;
+  $('#connection-error').textContent = message;
+  $('#execute').disabled = busy || !ready;
+  if (!ready) { $('#ai').disabled = true; $('#ai').checked = false; }
+}
+function connectionFailure(error) {
+  let label = 'Connection failed', message = error.message;
+  if (error.status === 401) { label = 'Token rejected'; message = 'The backend rejected your token (401). Open Connection and enter the current PLAYGROUND_TOKEN from Render.'; }
+  else if (error.status === 403) { label = 'Access blocked'; message = `The backend blocked this website (403). ALLOWED_ORIGIN on Render must include ${location.origin}.`; }
+  else if (error instanceof TypeError) message = `Cannot reach the backend. Check its HTTPS URL and Render status. ALLOWED_ORIGIN must include ${location.origin}.`;
+  else if (error.name === 'TimeoutError') { label = 'Connection timed out'; message = 'Backend took too long to respond. Wait for Render to finish starting, then reconnect.'; }
+  else if (error.status === 404) message = 'The backend connection-check endpoint is missing. Deploy the updated backend, then reconnect.';
+  connectionState(label, message);
+  console.warn(`[Playground] ${label}${error.status ? ` (HTTP ${error.status})` : ''}`);
+}
 const labels = { plan: 'Explore & plan', generate: 'Generate test', run: 'Run in browser', heal: 'Diagnose & heal' };
 function notify(message) { $('#toast').textContent = message; $('#toast').style.display = 'block'; clearTimeout(notify.timer); notify.timer = setTimeout(() => $('#toast').style.display = 'none', 5500); }
 async function api(route, options = {}) {
   if (!backend) throw Error('Connect a backend first.');
-  const response = await fetch(`${backend}${route}`, { ...options, headers: { Authorization: token ? `Bearer ${token}` : '', ...(options.body ? { 'Content-Type': 'application/json' } : {}) } });
-  if (!response.ok) { const data = await response.json().catch(() => ({})); throw Error(data.error || `Backend returned ${response.status}`); }
+  let response;
+  try {
+    response = await fetch(`${backend}${route}`, { ...options, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.body ? { 'Content-Type': 'application/json' } : {}) } });
+  } catch (error) { if (!['/api/health', '/api/session'].includes(route) && error.name !== 'AbortError') connectionFailure(error); throw error; }
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({})); const error = new Error(data.error || `Backend returned ${response.status}`); error.status = response.status;
+    if (![ '/api/health', '/api/session' ].includes(route) && [401, 403].includes(response.status)) connectionFailure(error);
+    throw error;
+  }
   return response;
 }
 async function connect() {
-  try { const health = await (await api('/api/health')).json(); $('#connection-status').textContent = health.authentication ? 'Backend · token required' : 'Local backend online'; $('#ai').disabled = !health.ai; $('#ai').checked = false; $('#ai-hint').textContent = health.ai ? 'Available' : 'Not configured'; }
-  catch { $('#connection-status').textContent = 'Backend offline'; $('#ai').disabled = true; $('#ai').checked = false; }
+  const attempt = ++connectionAttempt;
+  connectionState('Checking connection');
+  $('#ai').disabled = true; $('#ai').checked = false;
+  try {
+    if (!backend) { connectionState('Not connected', 'Open Connection to enter your backend URL and access token.'); return false; }
+    const health = await (await api('/api/health', { signal: AbortSignal.timeout(60000) })).json();
+    if (attempt !== connectionAttempt) return false;
+    if (health.authentication) {
+      if (!token) { connectionState('Sign-in required', 'Backend is online. Open Connection and enter your backend access token to run a skill.'); return false; }
+      await api('/api/session', { signal: AbortSignal.timeout(15000) });
+    }
+    if (attempt !== connectionAttempt) return false;
+    connectionState(health.authentication ? 'Connected · token verified' : 'Local backend online', '', true);
+    $('#ai').disabled = !health.ai; $('#ai-hint').textContent = health.ai ? 'Available' : 'Not configured';
+    return true;
+  } catch (error) {
+    if (attempt === connectionAttempt) connectionFailure(error);
+    return false;
+  }
 }
 $('#connection').onclick = () => { $('#backend').value = backend; $('#connection-dialog').showModal(); };
 $('#save-connection').onclick = async () => {
-  try { const url = new URL($('#backend').value); if (!['http:', 'https:'].includes(url.protocol)) throw Error('Use an HTTP or HTTPS backend URL.'); backend = url.origin; token = $('#access-token').value; localStorage.setItem('playground-backend', backend); $('#connection-dialog').close(); await connect(); }
-  catch (error) { notify(error.message); }
+  $('#save-connection').disabled = true; $('#connection-error').textContent = '';
+  try {
+    const url = new URL($('#backend').value.trim());
+    if (!['http:', 'https:'].includes(url.protocol)) throw Error('Use an HTTP or HTTPS backend URL.');
+    if (location.protocol === 'https:' && url.protocol !== 'https:') throw Error('This website uses HTTPS. Enter the HTTPS address provided by Render.');
+    if (url.username || url.password) throw Error('Enter the backend URL without credentials. Use the token field below.');
+    backend = url.origin; token = $('#access-token').value.trim(); localStorage.setItem('playground-backend', backend);
+    if (await connect()) { $('#connection-dialog').close(); notify('Backend connection verified. Ready to run.'); }
+  } catch (error) { $('#connection-error').textContent = error.message; }
+  finally { $('#save-connection').disabled = false; }
 };
 for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => { if (busy) return; mode = button.dataset.mode; for (const b of document.querySelectorAll('[data-mode]')) { b.classList.toggle('selected', b === button); b.setAttribute('aria-pressed', String(b === button)); } $('#execute').textContent = `${labels[mode]} ↗`; };
 function reset() { $('#preview').src = `./demo.html?variant=${$('#variant').value}`; }
@@ -51,7 +109,7 @@ function render() {
 }
 async function download(id, file) { const blob = await (await api(`/api/jobs/${id}/artifact/${file}`)).blob(); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 function update(job) { current = job; const index = history.findIndex(j => j.id === job.id); if (index < 0) history.push(job); else history[index] = job; renderHistory(); render(); }
-function setBusy(value) { busy = value; $('#execute').disabled = value; $('#cancel').hidden = !value; $('#variant').disabled = value; $('#task').disabled = value; $('#connection').disabled = value; }
+function setBusy(value) { busy = value; $('#execute').disabled = value || !connected; $('#cancel').hidden = !value; $('#variant').disabled = value; $('#task').disabled = value; $('#connection').disabled = value; }
 $('#execute').onclick = async () => {
   const task = $('#task').value.trim(); if (!task) return notify('Enter a task to test.'); setBusy(true);
   try {

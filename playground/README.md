@@ -60,6 +60,21 @@ Do not expose it as an unrestricted public service. A public release needs user
 authentication, per-user job ownership and quotas, durable job storage, and stronger
 worker containment. A worker process/browser is not a separate security container.
 
+## Connection status and diagnostics
+
+The public health endpoint only confirms availability. Connection verifies the
+token separately through `GET /api/session` before enabling execution. The header
+distinguishes missing credentials, rejected credentials, blocked access, network
+failures, and a verified connection. Reloading the page clears the in-memory token
+and returns to **Sign-in required**. That state is informational, not a server error.
+
+Connection errors stay visible above the workspace and inside the Connection
+dialog. A 401 during execution invalidates the displayed connection status.
+Render logs include JSON `api_response` records for rejected API requests and
+successful session checks, with status and reason. These records exclude tokens,
+request bodies, and query parameters. A browser-blocked CORS response can appear
+as a network failure in the UI; check the server log for `origin_or_host_denied`.
+
 ## Deploy the backend with Docker
 
 The image pins Playwright 1.57.0 to match the root test dependency in the lockfile.
