@@ -7,6 +7,7 @@
     "dev": "node --env-file-if-exists=.env playground/server.mjs",
     "start": "node --env-file-if-exists=.env playground/server.mjs",
     "test:playground": "playwright test --config=playground/playwright.config.ts",
+    "test:visitors": "node --test playground/tests/visitors.test.mjs",
     "test": "playwright test",
     "test:chromium": "playwright test --project=chromium",
     "test:headed": "playwright test --headed",

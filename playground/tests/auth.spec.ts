@@ -8,7 +8,7 @@ const url = 'http://127.0.0.1:4175';
 const token = 'integration-only-test-token-123456';
 test.beforeAll(async ({ request }) => {
   server = spawn(process.execPath, [path.resolve(__dirname, '../server.mjs')], {
-    env: { ...process.env, PORT: '4175', HOST: '127.0.0.1', PLAYGROUND_TOKEN: token, ALLOWED_ORIGIN: ' http://127.0.0.1:4174/ ' },
+    env: { ...process.env, PORT: '4175', HOST: '127.0.0.1', PLAYGROUND_ACCESS: 'private', PLAYGROUND_TOKEN: token, ALLOWED_ORIGIN: ' http://127.0.0.1:4174/ ' },
     stdio: ['ignore', 'pipe', 'ignore'],
   });
   server.stdout?.on('data', chunk => { serverLog += chunk.toString(); });

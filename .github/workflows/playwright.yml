@@ -28,6 +28,8 @@ jobs:
         run: npm test
       - name: Verify live playground
         run: npm run test:playground
+      - name: Verify visitor quotas and expiration
+        run: npm run test:visitors
       - name: Upload test reports and failure artifacts
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
