@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test Planning"
+  short_description: "Plan testing scope, delivery, and completion criteria"
+  default_prompt: "Use $qa-test-plan to create an actionable test plan for this scope, with estimates, criteria, and open decisions."

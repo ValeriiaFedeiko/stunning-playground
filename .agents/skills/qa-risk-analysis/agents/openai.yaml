@@ -1,0 +1,4 @@
+interface:
+  display_name: "Testing Risk Analysis"
+  short_description: "Prioritize quality risks and testing responses"
+  default_prompt: "Use $qa-risk-analysis to analyze the supplied change risks and produce a prioritized testing risk register."

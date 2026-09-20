@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test Case Design"
+  short_description: "Design reproducible cases with meaningful coverage"
+  default_prompt: "Use $qa-test-cases to design traceable test cases with concrete data, expected results, and coverage gaps."

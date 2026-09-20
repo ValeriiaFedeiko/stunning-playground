@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test Strategy"
+  short_description: "Choose testing approaches and explain tradeoffs"
+  default_prompt: "Use $qa-test-strategy to create a testing strategy grounded in this product's risks, goals, and constraints."

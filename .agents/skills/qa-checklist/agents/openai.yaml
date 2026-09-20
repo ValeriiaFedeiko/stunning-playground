@@ -1,0 +1,4 @@
+interface:
+  display_name: "Testing Checklists"
+  short_description: "Create focused, traceable testing checklists"
+  default_prompt: "Use $qa-checklist to create a prioritized testing checklist from the supplied requirements and risks."

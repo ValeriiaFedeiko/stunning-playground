@@ -1,0 +1,4 @@
+interface:
+  display_name: "Static Testing and Requirements"
+  short_description: "Review requirements and find testability gaps"
+  default_prompt: "Use $qa-static-review to review the supplied requirements for defects, ambiguities, and testability gaps."
