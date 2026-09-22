@@ -1,6 +1,10 @@
 name: Publish playground interface
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [Playwright tests]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
   pages: write
@@ -10,16 +14,45 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPECTED_REVISION: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_REVISION }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Verify manually selected release
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          npm ci
+          npm run typecheck
+          npm run test:visitors
+          npx playwright install --with-deps
+          npm run test:playground
+          npm test
+      - name: Verify release gate
+        run: node --test playground/tests/deployment.test.mjs
+      - name: Wait for matching public backend
+        run: node playground/deployment.mjs
+      - name: Record published revision
+        run: |
+          node --input-type=module -e "import { writeFileSync } from 'node:fs'; writeFileSync('playground/pages/release.json', JSON.stringify({ revision: process.env.EXPECTED_REVISION }) + '\n');"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: playground/public
+          path: playground/pages
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

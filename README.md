@@ -2,10 +2,18 @@
 
 ## Live Skill Playground
 
+The [public playground](https://stunning-playground.onrender.com/) runs all four
+demo workflows without asking visitors for a token. The
+[GitHub Pages entry](https://valeriiafedeiko.github.io/stunning-playground/)
+redirects there after the public deployment is configured and published.
+
 Run `npm run dev` and open http://127.0.0.1:4173 to explore skills with real
 Playwright execution, live progress, screenshots, traces, and downloadable tests.
 See [the playground guide](playground/README.md) for model configuration,
 Docker hosting, GitHub Pages deployment, and the prototype's execution limits.
+For the existing Render service, apply [render.yaml](render.yaml) or the settings
+in [public.env.example](playground/public.env.example); pushing these files alone
+does not change an existing service's dashboard settings.
 
 Run `npm run test:playground` to verify the app independently of the example suite.
 

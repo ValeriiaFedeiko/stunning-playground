@@ -11,6 +11,7 @@ const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || '127.0.0.1';
 const token = process.env.PLAYGROUND_TOKEN || '';
 const access = process.env.PLAYGROUND_ACCESS || 'private';
+const revision = process.env.RENDER_GIT_COMMIT || process.env.RELEASE_REVISION || 'development';
 if (!['private', 'public'].includes(access)) throw Error('PLAYGROUND_ACCESS must be private or public');
 const publicAccess = access === 'public';
 const loopback = ['127.0.0.1', 'localhost', '::1'].includes(host);
@@ -98,7 +99,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, ownOrigin);
     if (!publicAccess && !token && !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return json(res, 403, { error: 'Local server requires a loopback hostname' });
-    if (url.pathname === '/api/health') return json(res, 200, { ready: true, access, authentication: !publicAccess && Boolean(token), ai: !publicAccess && Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL) });
+    if (url.pathname === '/api/health') return json(res, 200, { ready: true, access, revision, authentication: !publicAccess && Boolean(token), ai: !publicAccess && Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL) });
     if (url.pathname.startsWith('/api/')) {
       let visitor;
       if (publicAccess) {

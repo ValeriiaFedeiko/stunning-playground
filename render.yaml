@@ -1,0 +1,28 @@
+# Apply this Blueprint to the existing service; committing it alone does not
+# change dashboard settings. The existing service's compute plan is retained.
+services:
+  - type: web
+    name: stunning-playground
+    runtime: docker
+    repo: https://github.com/ValeriiaFedeiko/stunning-playground
+    branch: main
+    dockerfilePath: ./playground/Dockerfile
+    dockerContext: .
+    # Pages waits on this deployment; waiting for every GitHub check here
+    # would create a dependency cycle with the Pages readiness check.
+    autoDeployTrigger: commit
+    healthCheckPath: /api/health
+    numInstances: 1
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PLAYGROUND_ACCESS
+        value: public
+      - key: PUBLIC_ORIGIN
+        value: https://stunning-playground.onrender.com
+      - key: TRUST_RENDER_PROXY
+        value: "true"
+      - key: VISITOR_SESSION_MS
+        value: "86400000"
+      - key: RESULT_RETENTION_MS
+        value: "3600000"

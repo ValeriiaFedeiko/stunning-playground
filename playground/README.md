@@ -63,6 +63,19 @@ not a separate security container; both modes execute only the bundled demo.
 
 ## Public visitor access on Render
 
+The repository includes [a Render Blueprint](../render.yaml) for the existing
+`stunning-playground` Docker service and [public environment settings](public.env.example).
+Apply the Blueprint to the existing service, or copy those settings into its
+Environment panel. Confirm repository `ValeriiaFedeiko/stunning-playground`, branch
+`main`, Dockerfile `./playground/Dockerfile`, and the actual service hostname.
+Committing a Blueprint does not automatically attach it to an existing service.
+The manifest retains an existing service's compute plan; review resource settings
+before creating a new service. See [Render's Blueprint reference](https://render.com/docs/blueprint-spec).
+
+The Blueprint deploys commits automatically. Pages waits for passing repository
+tests and the matching public backend revision. Do not configure Render to wait
+for every GitHub check: the Pages readiness check itself waits for Render.
+
 Set these environment variables on the existing Render service and deploy the
 updated code:
 
@@ -118,7 +131,10 @@ Local HTTP uses a separate non-Secure cookie; production requires HTTPS.
 
 ## Connection status and diagnostics
 
-The public health endpoint only confirms availability. Connection verifies the
+The public health endpoint reports availability, access mode and release revision.
+`revision` uses Render's `RENDER_GIT_COMMIT`, or `RELEASE_REVISION` for other hosts,
+with `development` as the local fallback. See [Render's default environment variables](https://render.com/docs/environment-variables).
+Private-mode Connection verifies the
 token separately through `GET /api/session` before enabling execution. The header
 distinguishes missing credentials, rejected credentials, blocked access, network
 failures, and a verified connection. Reloading the page clears the in-memory token
@@ -148,23 +164,48 @@ publish the model key. The image runs as `pwuser`; use the host's container reso
 limits. Docker commands have not been verified in the current development machine,
 which does not have Docker installed.
 
-## Publish the interface on GitHub Pages
+## Publish the public entry on GitHub Pages
 
-1. Push the reviewed changes to this repository.
-2. In GitHub Settings / Pages, select GitHub Actions as the publishing source.
-3. Run **Publish playground interface** from Actions.
-4. Open the deployed site and choose **Connection**. Enter the HTTPS backend URL
-   and backend token. The URL is stored in browser local storage; the token stays
-   in memory and must be entered again after reload.
+1. Apply the public Render settings above and deploy the reviewed commit first.
+2. Check `/api/health`: require `ready: true`, `access: "public"`,
+   `authentication: false`, `ai: false`, and `revision` equal to that full commit SHA.
+3. In GitHub Settings / Pages, select GitHub Actions as the publishing source.
+4. After **Playwright tests** succeeds for a push to `main`, **Publish playground
+   interface** automatically checks that same revision on Render before publishing.
+   Manual dispatch from `main` is also available for retrying publication.
+5. Open https://valeriiafedeiko.github.io/stunning-playground/ in a fresh browser.
+   It redirects to Render, where the UI creates a visitor session without a token.
 
-The workflow publishes only `playground/public`; no keys, server code, or artifacts
-are included. It is manual to avoid publishing incomplete backend configuration.
-The expected project URL is https://valeriiafedeiko.github.io/stunning-playground/.
+Pages publishes only `playground/pages`: a fixed redirect with a fallback link and
+`release.json` recording the published revision. The actual UI stays in
+`playground/public`, served by Render on the API's origin. Stored backend
+preferences and URL parameters are not forwarded. If changing the canonical
+hostname, update the landing page, deployment checker, Render settings, and tests
+together. Cross-origin public execution through Pages is unsupported.
+
+The readiness check makes at most 36 requests, each with a 15-second timeout and
+five seconds between attempts (under 12 minutes total). Private mode, missing
+revision metadata, a different deployed commit, redirects, and unavailable
+health all block publication. If a build takes longer, rerun publication after
+Render finishes. No visitor sessions or jobs are created by this gate.
+
+To check the release manually in PowerShell, set `EXPECTED_REVISION` to the full
+deployed commit SHA and run `npm run check:deployment`. This uses the fixed public
+backend URL and needs no token. Check the live Pages `release.json` and backend
+health revision after publication. Existing artifacts remain in place if the
+gate fails; workflow success alone is not evidence of completed browser workflows.
+
+Before rollout, verify HTTPS cookie attributes and the proxy in a preview, then
+smoke-test all four workflows and two independent visitor sessions. Keep quota
+and capacity automation on isolated local/preview services. Rollback may switch
+the backend to private mode, but that restores token requirements; use an
+availability landing page if public access is temporarily withdrawn.
 
 ## Verify
 
 ```sh
 npm run typecheck
+npm run test:deployment
 npm run test:visitors
 npm run test:playground
 ```

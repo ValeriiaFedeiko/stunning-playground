@@ -22,6 +22,8 @@ jobs:
         run: npm ci
       - name: Type check
         run: npm run typecheck
+      - name: Verify deployment gate
+        run: npm run test:deployment
       - name: Install browsers
         run: npx playwright install --with-deps
       - name: Run tests
